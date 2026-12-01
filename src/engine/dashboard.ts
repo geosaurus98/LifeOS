@@ -14,6 +14,7 @@ export const CARD_META: Record<DashboardCardId, { title: string; description: st
   summary: { title: "Daily & weekly summary", description: "A deterministic briefing" },
   github: { title: "Recent GitHub activity", description: "Latest commits across repositories" },
   mail: { title: "Email overview", description: "Important messages (optional)" },
+  formlab: { title: "Fitness & nutrition", description: "Snapshot imported from a FormLab backup" },
 };
 
 const DEFAULTS: Record<DashboardCardId, { visible: boolean; size: DashboardCard["size"]; focus: boolean }> = {
@@ -30,6 +31,7 @@ const DEFAULTS: Record<DashboardCardId, { visible: boolean; size: DashboardCard[
   summary: { visible: true, size: "lg", focus: false },
   github: { visible: false, size: "md", focus: false },
   mail: { visible: false, size: "md", focus: false },
+  formlab: { visible: false, size: "sm", focus: false },
 };
 
 export function defaultDashboard(): DashboardConfig {

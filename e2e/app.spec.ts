@@ -68,3 +68,21 @@ test("mobile shows the five-item bottom navigation", async ({ page }) => {
   const nav = page.getByRole("navigation", { name: "Primary" }).last();
   for (const l of ["Home", "Plan", "Projects", "Apps", "More"]) await expect(nav.getByRole("link", { name: l })).toBeVisible();
 });
+
+test("imports FormLab and DecisionLab backups and shows the results", async ({ page }) => {
+  await page.goto("/settings");
+  const upload = (obj: unknown) => page.locator("#app-import-file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(obj)) });
+
+  await upload({ format: "decisionlab-backup", version: 4, exportedAt: "2026-12-01T00:00:00.000Z", data: { decisions: [{ id: "x1", title: "Imported lease decision", status: "considering" }], transactions: [{ id: "t", description: "PRIVATE" }] } });
+  await expect(page.getByText(/1 open decision added/)).toBeVisible();
+  await upload({ format: "decisionlab-backup", version: 4, exportedAt: "2026-12-01T00:00:00.000Z", data: { decisions: [{ id: "x1", title: "Imported lease decision", status: "considering" }] } });
+  await expect(page.getByText(/0 open decisions added, 1 already present/)).toBeVisible();
+
+  await upload({ format: "formlab-backup", schemaVersion: 2, exportedAt: "2026-12-01T00:00:00.000Z", app: { name: "FormLab", version: "0.1.0" }, tables: { workouts: [{ status: "completed", startedAt: new Date().toISOString() }], body: [{ date: "2026-12-01", weightKg: 80 }] } });
+  await expect(page.getByText(/FormLab snapshot imported/)).toBeVisible();
+  await upload({ hello: "world" });
+  await expect(page.getByRole("alert").filter({ hasText: "Unrecognised file" })).toBeVisible();
+
+  await page.goto("/goals");
+  await expect(page.getByText("Imported lease decision")).toBeVisible();
+});

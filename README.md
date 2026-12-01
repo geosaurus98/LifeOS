@@ -61,7 +61,7 @@ Copy `.env.example` to `.env.local`. Get a Google refresh token with `node scrip
 
 ### Your other apps
 
-Browsers isolate each origin's IndexedDB, so LifeOS cannot read FormLab, DecisionLab, Cull or others directly, and does not try. It links to them (launcher, project repos, decision deep links). Their JSON/CSV exports are the supported way to share data; importing them is planned, not built. I could only read the public clones of DecisionLab, FormLab, Trip Budget Explorer and Cull while designing this; the other repositories were not inspected, so their launch URLs are blank until you add them.
+Browsers isolate each origin's IndexedDB, so LifeOS cannot read FormLab, DecisionLab, Cull or others directly, and does not try. It links to them (launcher, project repos, decision deep links). Their JSON backups are the supported way to share data. **Settings → Import from your apps** reads a FormLab backup (keeps only a snapshot: last workout, workouts in the last 7/28 days, food-log days, weight trend, shown on an optional dashboard card) or an unencrypted DecisionLab backup (adds decisions still being *considered* as open decisions linked to DecisionLab; no transactions, accounts, budgets or amounts are read or kept). Imports are idempotent, never overwrite your edits, and the snapshot is as of the backup, not live. Delete DecisionLab backup files afterwards: they contain your financial data. Cull, Trip Budget Explorer and encrypted DecisionLab backups are not supported yet. I could only read the public clones of DecisionLab, FormLab, Trip Budget Explorer and Cull while designing this; the other repositories were not inspected, so their launch URLs are blank until you add them.
 
 ## Privacy
 

@@ -3,9 +3,12 @@
 import { useRef, useState } from "react";
 import { Badge, Button, Card, CardHeader, Field, Input, PageHeader, Select } from "@/components/ui";
 import { backupFilename, BackupError, exportBackup, importBackup, parseBackup, type ImportReport } from "@/db/backup";
-import { getDb } from "@/db/database";
 import { loadDemoWorkspace } from "@/db/demo";
-import { clearDemoData, saveSettings } from "@/db/repo";
+import { clearDemoData, clearFormLabSnapshot, importDecisionLabDecisions, saveFormLabSnapshot, saveSettings } from "@/db/repo";
+import { getDb } from "@/db/database";
+import { extractDecisionLabDecisions } from "@/integrations/imports/decisionlab";
+import { ImportError, summariseFormLab } from "@/integrations/imports/formlab";
+import { nzDate as toNz } from "@/lib/time";
 import type { Backup } from "@/domain/schemas";
 import { useHasDemo, useSettings, useToday } from "@/hooks/useData";
 import { demoCache } from "@/integrations/demo";
@@ -22,6 +25,7 @@ export default function SettingsPage() {
   const [report, setReport] = useState<ImportReport | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [appImportMsg, setAppImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function doExport() {
     const backup = await exportBackup({ includeDemo });
@@ -55,6 +59,31 @@ export default function SettingsPage() {
     const now = new Date();
     for (const id of ["calendar", "github", "gmail", "notion"] as const) await cacheExternal(demoCache(id, now, nzDate(now)));
     setMessage("Demonstration workspace loaded. Everything marked “Demo” is sample content.");
+  }
+
+  async function onAppImport(e: React.ChangeEvent<HTMLInputElement>) {
+    setAppImportMsg(null);
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const raw: unknown = JSON.parse(await file.text());
+      const format = (raw as { format?: string } | null)?.format ?? "";
+      if (format.startsWith("formlab")) {
+        await saveFormLabSnapshot(summariseFormLab(raw, nzDate(), new Date().toISOString(), toNz));
+        setAppImportMsg({ ok: true, text: "FormLab snapshot imported. Turn on the “Fitness & nutrition” card under Home → Customise. Nothing else from the file was kept." });
+      } else if (format.startsWith("decisionlab")) {
+        const { decisions, skipped } = extractDecisionLabDecisions(raw);
+        const apps = await getDb().apps.toArray();
+        const url = apps.find((a) => a.name === "DecisionLab")?.url || null;
+        const r = await importDecisionLabDecisions(decisions, url);
+        setAppImportMsg({ ok: true, text: `DecisionLab: ${r.added} open decision${r.added === 1 ? "" : "s"} added, ${r.alreadyPresent} already present${skipped ? `, ${skipped} unreadable skipped` : ""}. No financial data was imported. Delete the backup file when you are done.${url ? "" : " Set DecisionLab's URL in Apps to get deep links."}` });
+      } else {
+        setAppImportMsg({ ok: false, text: "Unrecognised file. Choose a FormLab or DecisionLab backup (.json)." });
+      }
+    } catch (err) {
+      setAppImportMsg({ ok: false, text: err instanceof ImportError ? err.message : "Could not read that file as JSON." });
+    }
   }
 
   const backupAge = settings.lastBackupAt ? daysBetween(nzDate(settings.lastBackupAt), today) : null;
@@ -95,6 +124,19 @@ export default function SettingsPage() {
               </div>
             ) : null}
             {report ? <p role="status" className="rounded-lg bg-ok-soft p-2 text-xs text-ok">{report.mode === "replace" ? "Restored" : "Merged"}: {Object.entries(report.imported).map(([k, v]) => `${v} ${k}`).join(", ")}.{report.skippedInvalid ? ` ${report.skippedInvalid} invalid records were skipped.` : ""}{report.conflictsKeptLocal ? ` ${report.conflictsKeptLocal} local records were newer and kept.` : ""}</p> : null}
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Import from your apps" />
+          <div className="space-y-3 px-4 pb-4 text-sm">
+            <p className="text-muted">Choose a backup exported from <strong className="text-fg">FormLab</strong> (adds a training and logging snapshot) or <strong className="text-fg">DecisionLab</strong> (adds decisions you are still considering). The file is read on this device and only a small summary is kept. Safe to repeat.</p>
+            <input type="file" accept="application/json,.json" onChange={onAppImport} className="sr-only" id="app-import-file" />
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => document.getElementById("app-import-file")?.click()}>Choose backup file…</Button>
+              <Button variant="ghost" onClick={async () => { await clearFormLabSnapshot(); setAppImportMsg({ ok: true, text: "FormLab snapshot removed." }); }}>Remove FormLab snapshot</Button>
+            </div>
+            {appImportMsg ? <p role={appImportMsg.ok ? "status" : "alert"} className={appImportMsg.ok ? "rounded-lg bg-ok-soft p-2 text-xs text-ok" : "text-danger"}>{appImportMsg.text}</p> : null}
           </div>
         </Card>
 

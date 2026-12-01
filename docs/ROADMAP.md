@@ -27,6 +27,6 @@ Legend: ✅ implemented and tested · 🟡 partial · ⬜ planned
 ## Phase 4: advanced
 - ⬜ Cross-device sync (design in README)
 - ⬜ Confirmed write actions (calendar time blocks, etc.)
-- ⬜ Import from FormLab / DecisionLab / Cull JSON exports
+- 🟡 Import from app backups: FormLab activity snapshot and DecisionLab open decisions (Settings → Import from your apps). Cull, Trip Budget Explorer and encrypted DecisionLab backups not supported
 - ⬜ Notifications
 - ⬜ Multi-user auth for the server routes beyond the shared access key

@@ -143,6 +143,8 @@ export const decisionSchema = z.object({
   decisionLabUrl: z.url().nullable().default(null),
   projectId: z.string().nullable().default(null),
   goalId: z.string().nullable().default(null),
+  /** `source:id` of an imported record (e.g. `decisionlab:<id>`), used to prevent duplicates. */
+  externalKey: z.string().nullable().default(null),
   createdAt: instant,
   updatedAt: instant,
   origin: originSchema.default("local"),
@@ -199,6 +201,7 @@ export const DASHBOARD_CARD_IDS = [
   "summary",
   "github",
   "mail",
+  "formlab",
 ] as const;
 export const dashboardCardIdSchema = z.enum(DASHBOARD_CARD_IDS);
 export type DashboardCardId = z.infer<typeof dashboardCardIdSchema>;

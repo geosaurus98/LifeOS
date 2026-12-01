@@ -13,7 +13,7 @@ import { detectConflicts, eventsOnDate, freeBlocks, nextEvent } from "@/engine/c
 import { carryForward } from "@/engine/prioritise";
 import { getDb } from "@/db/database";
 import { recordAppOpened } from "@/db/repo";
-import { useApps } from "@/hooks/useData";
+import { useApps, useFormLabSnapshot } from "@/hooks/useData";
 import { useCached } from "@/hooks/useIntegration";
 import { safeHref } from "@/lib/links";
 import { addDays, countdown, daysBetween, describeDue, formatMinutes, nzDate, nzTime, formatDay } from "@/lib/time";
@@ -438,6 +438,28 @@ function MailCard({ c: _c, size }: { c: CardContext; size: "sm" | "md" | "lg" })
   );
 }
 
+function FormLabCard({ c, size }: { c: CardContext; size: "sm" | "md" | "lg" }) {
+  const snap = useFormLabSnapshot();
+  const age = snap ? daysBetween(nzDate(snap.importedAt), c.today) : 0;
+  return (
+    <CardFrame id="formlab" size={size} action={snap ? <Badge tone={age > 14 ? "warn" : "neutral"}>Imported {age === 0 ? "today" : `${age} d ago`}</Badge> : undefined}>
+      {!snap ? (
+        <Empty title="No FormLab snapshot" href="/settings" cta="Import a backup">
+          Import a FormLab backup in Settings to see recent training and logging here.
+        </Empty>
+      ) : (
+        <dl className="grid grid-cols-2 gap-3 px-4 text-sm">
+          <div><dt className="text-xs text-muted">Last workout</dt><dd>{snap.lastWorkoutDate ? formatDay(snap.lastWorkoutDate) : "None"}</dd></div>
+          <div><dt className="text-xs text-muted">Workouts (7 / 28 days)</dt><dd>{snap.workoutsLast7Days} / {snap.workoutsLast28Days}</dd></div>
+          <div><dt className="text-xs text-muted">Food logged (last 7 days)</dt><dd>{snap.foodLogDaysLast7} of 7 days</dd></div>
+          <div><dt className="text-xs text-muted">Weight</dt><dd>{snap.latestWeightKg !== null ? `${snap.latestWeightKg.toFixed(1)} kg` : "—"}{snap.weightChange28DaysKg !== null ? ` (${snap.weightChange28DaysKg > 0 ? "+" : ""}${snap.weightChange28DaysKg} kg / 28 d)` : ""}</dd></div>
+        </dl>
+      )}
+      <p className="px-4 pt-2 text-[11px] text-muted">A snapshot as of the backup, not live. Re-import to refresh.</p>
+    </CardFrame>
+  );
+}
+
 export function DashboardCardView({ id, size, ctx }: { id: DashboardCardId; size: "sm" | "md" | "lg"; ctx: CardContext }) {
   switch (id) {
     case "priorities": return <PrioritiesCard c={ctx} size={size} />;
@@ -453,6 +475,7 @@ export function DashboardCardView({ id, size, ctx }: { id: DashboardCardId; size
     case "summary": return <SummaryCard c={ctx} size={size} />;
     case "github": return <GithubCard c={ctx} size={size} />;
     case "mail": return <MailCard c={ctx} size={size} />;
+    case "formlab": return <FormLabCard c={ctx} size={size} />;
   }
 }
 

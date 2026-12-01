@@ -29,6 +29,8 @@ import { completeTask } from "@/engine/recurrence";
 import { planExternalTaskSync, type IncomingTask, type SyncPlan } from "@/engine/sync";
 import { newId, nowIso } from "@/lib/id";
 import { nzDate } from "@/lib/time";
+import type { ImportedDecision } from "@/integrations/imports/decisionlab";
+import { formLabSnapshotSchema, type FormLabSnapshot } from "@/integrations/imports/formlab";
 import { getDb, type LifeOsDatabase } from "./database";
 import { STARTER_APPS } from "./starter";
 
@@ -313,4 +315,42 @@ export async function hasDemoData(db: Db = getDb()): Promise<boolean> {
     db.external.filter((x) => x.provenance.source === "demo").count(),
   ]);
   return t + p + c > 0;
+}
+
+/* --------------------------------- imports -------------------------------- */
+
+export interface DecisionImportResult {
+  added: number;
+  alreadyPresent: number;
+}
+
+/**
+ * Add DecisionLab decisions that are still being considered as open LifeOS
+ * decisions. Idempotent: records are matched by `externalKey`, existing ones
+ * are never modified (your edits win), and nothing is ever deleted.
+ */
+export async function importDecisionLabDecisions(items: readonly ImportedDecision[], decisionLabUrl: string | null, db: Db = getDb()): Promise<DecisionImportResult> {
+  return db.transaction("rw", db.decisions, async () => {
+    const existing = new Set((await db.decisions.toArray()).map((d) => d.externalKey).filter(Boolean));
+    const now = nowIso();
+    const fresh = items.filter((i, idx) => !existing.has(i.externalKey) && items.findIndex((x) => x.externalKey === i.externalKey) === idx);
+    await db.decisions.bulkAdd(
+      fresh.map((i) => decisionSchema.parse({ id: newId("d"), title: i.title, status: "open", externalKey: i.externalKey, decisionLabUrl, createdAt: now, updatedAt: now, origin: "external" })),
+    );
+    return { added: fresh.length, alreadyPresent: items.length - fresh.length };
+  });
+}
+
+export async function saveFormLabSnapshot(snapshot: FormLabSnapshot, db: Db = getDb()): Promise<void> {
+  await db.kv.put({ key: "snapshot:formlab", value: formLabSnapshotSchema.parse(snapshot) });
+}
+
+export async function getFormLabSnapshot(db: Db = getDb()): Promise<FormLabSnapshot | null> {
+  const row = await db.kv.get("snapshot:formlab");
+  const p = formLabSnapshotSchema.safeParse(row?.value);
+  return p.success ? p.data : null;
+}
+
+export async function clearFormLabSnapshot(db: Db = getDb()): Promise<void> {
+  await db.kv.delete("snapshot:formlab");
 }

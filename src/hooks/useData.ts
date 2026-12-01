@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { getDb } from "@/db/database";
-import { getDashboard, getSettings } from "@/db/repo";
+import { getDashboard, getFormLabSnapshot, getSettings } from "@/db/repo";
 import { settingsSchema } from "@/domain/schemas";
 import { nzDate } from "@/lib/time";
 
@@ -64,4 +64,8 @@ export function useWorkspace() {
   const decisions = useDecisions();
   const settings = useSettings();
   return { now, today: nzDate(now), tasks, projects, goals, decisions, settings };
+}
+
+export function useFormLabSnapshot() {
+  return useLiveQuery(() => getFormLabSnapshot(), []);
 }
