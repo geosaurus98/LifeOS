@@ -66,3 +66,14 @@ describe("global search", () => {
     expect(searchEntries(entries, "   ")).toEqual([]);
   });
 });
+
+import { inferLinkKind, parseLinks, safeHref } from "@/lib/links";
+describe("link safety and validation", () => {
+  it("infers link kinds and rejects non-http URLs", () => {
+    expect(inferLinkKind("https://www.notion.so/x")).toBe("notion");
+    expect(inferLinkKind("https://github.com/a/b/issues/1")).toBe("github");
+    expect(parseLinks("javascript:alert(1)\nhttps://calendar.google.com/e\nnot a url").map((l) => l.kind)).toEqual(["calendar"]);
+    expect(safeHref("javascript:alert(1)")).toBeNull();
+    expect(safeHref("https://x.test")).toBe("https://x.test");
+  });
+});

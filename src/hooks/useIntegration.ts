@@ -83,3 +83,11 @@ export function useIntegration<I extends IntegrationId>(id: I): IntegrationState
 
   return { items, provenance: cached?.provenance ?? null, loading, lastResult, refresh, loadDemo };
 }
+
+/** Read-only view of an integration's cached items (no fetching), for dashboard cards and search. */
+export function useCached<I extends IntegrationId>(id: I): { items: ItemMap[I][]; provenance: Provenance | null } {
+  const cached = useLiveQuery(() => getDb().external.get(id), [id]);
+  if (!cached) return { items: [], provenance: null };
+  const parsed = z.array(itemSchemas[id]).safeParse(cached.items);
+  return { items: (parsed.success ? parsed.data : []) as ItemMap[I][], provenance: cached.provenance };
+}

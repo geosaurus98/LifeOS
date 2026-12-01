@@ -161,7 +161,7 @@ describe("backup and restore", () => {
     const before = await db.tasks.count();
     const backup = await exportBackup({}, db);
     const original = db.repoClasses.bulkPut.bind(db.repoClasses);
-    db.repoClasses.bulkPut = (() => Promise.reject(new Error("disk full"))) as typeof db.repoClasses.bulkPut;
+    db.repoClasses.bulkPut = (() => Promise.reject(new Error("disk full"))) as unknown as typeof db.repoClasses.bulkPut;
     await expect(importBackup({ ...backup, data: { ...backup.data, tasks: [] } }, "replace", db)).rejects.toThrow("disk full");
     db.repoClasses.bulkPut = original;
     expect(await db.tasks.count()).toBe(before);
@@ -269,5 +269,14 @@ describe("offline behaviour", () => {
     await loadWithCache("github", async () => ({ status: "connected", items: [1, 2, 3] }), store());
     await loadWithCache("github", async () => ({ status: "rate_limited", retryAfterSec: 60 }), store());
     expect((await getCachedExternal("github", db))!.items).toEqual([1, 2, 3]);
+  });
+});
+
+describe("launcher ordering", () => {
+  it("keeps apps in their saved order", async () => {
+    await createApp({ name: "B", sortOrder: 2 }, db);
+    await createApp({ name: "A", sortOrder: 1 }, db);
+    const ordered = (await db.apps.toArray()).sort((a, b) => a.sortOrder - b.sortOrder);
+    expect(ordered.map((a) => a.name)).toEqual(["A", "B"]);
   });
 });
