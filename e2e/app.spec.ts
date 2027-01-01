@@ -18,6 +18,8 @@ test("command palette quick-adds a parsed task", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Quick add task" })).toBeVisible();
   await expect(page.getByText("#travel")).toBeVisible();
   await page.getByRole("button", { name: "Add", exact: true }).click();
+  // The dialog closes only once the task is saved; navigating earlier could abort the write.
+  await expect(page.getByRole("dialog", { name: "Quick add task" })).toBeHidden();
   await page.goto("/plan");
   await page.getByRole("tab", { name: /All/ }).click();
   await expect(page.getByText("Book flights")).toBeVisible();
@@ -67,4 +69,70 @@ test("mobile shows the five-item bottom navigation", async ({ page }) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Primary" }).last();
   for (const l of ["Home", "Plan", "Projects", "Apps", "More"]) await expect(nav.getByRole("link", { name: l })).toBeVisible();
+});
+
+test("resolutions: add, log, undo, backdate, pause and link to a goal on a phone, including offline", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // A goal to link to (entered in the app; nothing personal is shipped in the code).
+  await page.goto("/goals");
+  await page.getByRole("button", { name: "New goal" }).first().click();
+  const goalDialog = page.getByRole("dialog", { name: "New goal" });
+  await goalDialog.getByLabel("Goal", { exact: true }).fill("Example goal");
+  await goalDialog.locator("button[type=submit]").click();
+  await expect(page.getByText("Example goal").first()).toBeVisible();
+
+  // Add a weekly habit linked to it.
+  await page.goto("/resolutions");
+  await page.getByRole("button", { name: "New resolution" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New resolution" });
+  await dialog.getByLabel("Resolution", { exact: true }).fill("Evening walk");
+  await dialog.getByLabel("Times per week").fill("3");
+  await dialog.getByLabel("Linked goal (optional)").selectOption({ label: "Example goal" });
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  const row = page.getByRole("listitem", { name: "Evening walk" });
+  await expect(row.getByTestId("habit-progress")).toHaveText("0 of 3 this week");
+  await expect(row.getByRole("link", { name: "Example goal" })).toBeVisible();
+
+  // One tap on the dashboard card logs it, and Undo takes exactly that log back.
+  await page.goto("/");
+  const card = page.getByLabel("Resolutions");
+  const progress = card.getByTestId("habit-progress");
+  const logButton = card.getByRole("button", { name: "Log Evening walk", exact: true });
+  expect((await logButton.boundingBox())!.height).toBeGreaterThanOrEqual(44); // comfortable tap target
+  await logButton.click();
+  await expect(progress).toHaveText("1 of 3 this week");
+  await card.getByRole("button", { name: "Undo" }).click();
+  await expect(progress).toHaveText("0 of 3 this week");
+
+  // Logging works with no network at all, and survives a reload.
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await context.setOffline(true);
+  await logButton.click();
+  await expect(progress).toHaveText("1 of 3 this week");
+  await context.setOffline(false);
+  await page.reload();
+  await expect(page.getByLabel("Resolutions").getByTestId("habit-progress")).toHaveText("1 of 3 this week");
+
+  // Backdate to the earliest day the form allows (the Monday of this week).
+  await page.getByLabel("Resolutions").getByRole("button", { name: "Log Evening walk for another day" }).click();
+  const date = page.getByRole("dialog", { name: "Log for another day" }).getByLabel("Date");
+  await expect(date).toHaveAttribute("max", /^\d{4}-\d{2}-\d{2}$/); // future days cannot be picked
+  await date.fill((await date.getAttribute("min"))!);
+  await page.getByRole("dialog", { name: "Log for another day" }).getByRole("button", { name: "Log", exact: true }).click();
+  await expect(page.getByLabel("Resolutions").getByTestId("habit-progress")).toHaveText("2 of 3 this week");
+
+  // Pause so travel weeks do not break the streak, then resume.
+  await page.getByLabel("Resolutions").getByRole("button", { name: "Pause Evening walk" }).click();
+  await expect(page.getByLabel("Resolutions").getByText("Paused")).toBeVisible();
+  await page.getByLabel("Resolutions").getByRole("button", { name: "Resume Evening walk" }).click();
+  await expect(page.getByLabel("Resolutions").getByText("Paused")).toHaveCount(0);
+
+  // Archive it from the management page; it leaves the dashboard.
+  await page.goto("/resolutions");
+  await page.getByRole("button", { name: "Edit Evening walk" }).click();
+  await page.getByRole("dialog", { name: "Edit resolution" }).getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByRole("listitem", { name: "Evening walk" })).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.getByLabel("Resolutions").getByText("No resolutions yet")).toBeVisible();
 });

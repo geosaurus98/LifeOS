@@ -17,6 +17,7 @@ import { useApps } from "@/hooks/useData";
 import { useCached } from "@/hooks/useIntegration";
 import { safeHref } from "@/lib/links";
 import { addDays, countdown, daysBetween, describeDue, formatMinutes, nzDate, nzTime, formatDay } from "@/lib/time";
+import { HabitList } from "../habits/HabitList";
 import { ProvenanceBadge } from "../Provenance";
 import { TaskRow } from "../TaskRow";
 import { Badge, Button, Card, CardHeader, EmptyState, OriginBadge, ProgressBar } from "../ui";
@@ -182,6 +183,14 @@ function DeadlinesCard({ c, size }: { c: CardContext; size: "sm" | "md" | "lg" }
           )}
         </div>
       )}
+    </CardFrame>
+  );
+}
+
+function ResolutionsCard({ c, size }: { c: CardContext; size: "sm" | "md" | "lg" }) {
+  return (
+    <CardFrame id="resolutions" size={size}>
+      <HabitList today={c.today} variant="card" />
     </CardFrame>
   );
 }
@@ -443,6 +452,7 @@ export function DashboardCardView({ id, size, ctx }: { id: DashboardCardId; size
     case "priorities": return <PrioritiesCard c={ctx} size={size} />;
     case "calendar": return <CalendarCard c={ctx} size={size} />;
     case "deadlines": return <DeadlinesCard c={ctx} size={size} />;
+    case "resolutions": return <ResolutionsCard c={ctx} size={size} />;
     case "tasks": return <TasksCard c={ctx} size={size} />;
     case "projects": return <ProjectsCard c={ctx} size={size} />;
     case "attention": return <AttentionCard c={ctx} size={size} />;

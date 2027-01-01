@@ -30,15 +30,27 @@ For e2e in an environment with a pre-installed Chromium, set `PW_CHROMIUM_PATH` 
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for the honest implemented / partial / planned list. Summary:
 
-- **Home**: configurable dashboard (reorder, resize, hide, focus mode) with priorities, calendar, deadlines, tasks, projects, attention list, decisions, trips, goals, apps, summaries, GitHub and email cards.
+- **Home**: configurable dashboard (reorder, resize, hide, focus mode) with priorities, calendar, deadlines, resolutions, tasks, projects, attention list, decisions, trips, goals, apps, summaries, GitHub and email cards.
 - **Plan**: inbox, today/week/month views, importance, deadlines, estimates, energy, contexts, recurrence, dependencies, carry-forward and explainable suggested priorities.
 - **Projects**: milestones, progress, next actions, blockers, repos, documents, stalled detection (configurable), overview grouping.
 - **Goals & decisions**: goals by area with milestones, pace and linked projects; decisions link out to DecisionLab.
+- **Resolutions**: yearly habits with a per-week or per-month target, optional link to a goal, one-tap logging with undo and backdating, progress this period, streak, and "weeks hit this year" (e.g. `28 of 40 weeks at 3×`). Pause a habit while travelling and those periods are skipped rather than counted as misses. Works offline; stored on-device and included in backups. You enter your own habits in the app; none are shipped. See [Resolutions](#resolutions).
 - **Apps**: editable launcher with favourites, recents, search, categories, grid/list. Add apps without code changes.
 - **RepoPulse**: GitHub inventory with manual classification (active / inactive / experimental / completed). Activity only *suggests*.
 - **Calendar, Email, Notion, Connections**: read-only integrations with explicit status, provenance and error states.
 - **Weekly review** and daily briefing: deterministic, computed from your data.
 - **Ctrl K** command palette and mobile search; quick add understands `Book flights fri #travel !3 ~45m`.
+
+## Resolutions
+
+Goals and recurring tasks were not reused for the counting, because neither can express "3 times a week" or keep a history: completing a recurring task creates a new unlinked task, and goals only track milestones. Resolutions use two small tables (`habits`, `habitLogs`) and link to a goal through `goalId`.
+
+- A **period** is a Monday-start week or a calendar month (Pacific/Auckland). Each finished period is *hit* (target reached), *missed*, or *skipped* (not hit, but paused on at least one day of it).
+- **Streak** = consecutive hit periods up to now. Skipped periods don't add to it or break it, and the current unfinished period never breaks it.
+- **This year** counts hit periods out of finished, non-skipped periods since the habit's start date. Weeks belong to the year that contains their Thursday (ISO), so some years have 53.
+- **Pause** from the card (pause/resume), or plan a date range in the editor. **Backdate** from any day since the habit's first counted period up to today; future days are refused. **Undo** appears after each log for a few seconds, and any log can be removed from the habit's history on the Resolutions page.
+- The target currently set applies to the whole history; changing it is not recorded. Several logs on one day are allowed.
+- Archiving keeps history; deleting removes the habit and its logs.
 
 ## Integrations
 
@@ -82,9 +94,22 @@ Browsers isolate each origin's IndexedDB, so LifeOS cannot read FormLab, Decisio
 
 Planned design: Supabase (or similar) with Postgres row-level security keyed on the user, per-record `updatedAt` last-writer-wins (the merge function already exists for imports), and secrets kept server-side.
 
-## Deployment
+## Deployment and installing on your phone
 
-LifeOS needs a Node host for the integration routes (Vercel, Fly, a VPS). Set `LIFEOS_ACCESS_KEY` and any integration variables in the host's environment. For a pure local-first static deployment without integrations you can still use it as-is; the routes will simply answer "locked". Install on a phone from the HTTPS URL (Share → Add to Home Screen / Install app) and on Windows via Edge/Chrome → Install.
+LifeOS needs a Node host for the integration routes (Vercel, Fly, a VPS). Resolutions, Plan and the rest of the local-first app need no server-side configuration at all. Phones only offer to install a web app, and only run its service worker, over **HTTPS**, so a plain `http://<laptop-ip>:3000` address won't work for installing.
+
+**Vercel (simplest, free hobby tier).**
+1. Sign in at vercel.com with GitHub and choose **Add New → Project**, then import this repository. Vercel detects Next.js; leave the build settings alone.
+2. Deploy. No environment variables are needed for Resolutions. Add `LIFEOS_ACCESS_KEY` and any integration tokens under **Settings → Environment Variables** only if you want those integrations (see above).
+3. Use the **production** domain (for example `your-project.vercel.app`, or your own domain). Preview-deployment URLs can sit behind Vercel's deployment protection, which blocks the manifest and service worker.
+4. Decide on the domain before you start using it. Browser storage belongs to the exact origin, so moving to a different domain starts with empty data (restore a backup to bring it across).
+
+**Install.** iPhone: open the URL in **Safari → Share → Add to Home Screen**. Android: **Chrome → ⋮ → Install app**. Windows: Edge/Chrome → Install.
+
+**Things to know.**
+- The URL is public, but it holds no data: everything you enter is stored in that browser on that device. A phone and a laptop do **not** sync; move data between them with **Settings → Download backup / Restore**.
+- Open the app once online, then it works offline. On iPhone, use the Home Screen icon rather than a Safari tab: Safari may clear site data for sites unused for a while, and installed apps are treated more gently. Download a backup regularly either way.
+- Because the repository is public, keep tokens in the host's environment variables, never in the code.
 
 ## Architecture
 

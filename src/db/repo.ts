@@ -8,6 +8,8 @@ import {
   dashboardConfigSchema,
   decisionSchema,
   goalSchema,
+  habitLogSchema,
+  habitSchema,
   projectSchema,
   repoClassificationSchema,
   settingsSchema,
@@ -17,6 +19,8 @@ import {
   type DashboardConfig,
   type Decision,
   type Goal,
+  type Habit,
+  type HabitLog,
   type IntegrationId,
   type Project,
   type RepoClassification,
@@ -25,6 +29,7 @@ import {
   type Task,
 } from "@/domain/schemas";
 import { defaultDashboard, normaliseDashboard } from "@/engine/dashboard";
+import { earliestLogDate, endPause, startPause } from "@/engine/habits";
 import { completeTask } from "@/engine/recurrence";
 import { planExternalTaskSync, type IncomingTask, type SyncPlan } from "@/engine/sync";
 import { newId, nowIso } from "@/lib/id";
@@ -154,10 +159,11 @@ export async function updateGoal(id: string, patch: Partial<Omit<Goal, "id" | "c
 }
 
 export async function deleteGoal(id: string, db: Db = getDb()): Promise<void> {
-  await db.transaction("rw", [db.goals, db.tasks, db.decisions], async () => {
+  await db.transaction("rw", [db.goals, db.tasks, db.decisions, db.habits], async () => {
     await db.goals.delete(id);
     await db.tasks.where("goalId").equals(id).modify({ goalId: null });
     await db.decisions.filter((d) => d.goalId === id).modify({ goalId: null });
+    await db.habits.where("goalId").equals(id).modify({ goalId: null });
   });
 }
 
@@ -182,6 +188,69 @@ export async function updateDecision(id: string, patch: Partial<Omit<Decision, "
 
 export async function deleteDecision(id: string, db: Db = getDb()): Promise<void> {
   await db.decisions.delete(id);
+}
+
+/* ------------------------------- resolutions ------------------------------ */
+
+export type HabitInput = Partial<Omit<Habit, "id" | "createdAt" | "updatedAt" | "startDate">> & { title: string; startDate?: string };
+
+/** `startDate` defaults to today. Today is injectable so tests do not depend on the clock. */
+export async function createHabit(input: HabitInput, db: Db = getDb(), today: string = nzDate()): Promise<Habit> {
+  const now = nowIso();
+  const habit = habitSchema.parse({ startDate: today, ...input, id: newId("h"), createdAt: now, updatedAt: now });
+  await db.habits.add(habit);
+  return habit;
+}
+
+export async function updateHabit(id: string, patch: Partial<Omit<Habit, "id" | "createdAt">>, db: Db = getDb()): Promise<Habit> {
+  const cur = await db.habits.get(id);
+  if (!cur) throw new Error(`Habit ${id} not found`);
+  const next = habitSchema.parse({ ...cur, ...patch, updatedAt: nowIso() });
+  await db.habits.put(next);
+  return next;
+}
+
+/** Archiving keeps the history; the habit simply stops appearing. */
+export async function archiveHabit(id: string, archived: boolean, db: Db = getDb()): Promise<Habit> {
+  return updateHabit(id, { status: archived ? "archived" : "active" }, db);
+}
+
+export async function deleteHabit(id: string, db: Db = getDb()): Promise<void> {
+  await db.transaction("rw", [db.habits, db.habitLogs], async () => {
+    await db.habitLogs.where("habitId").equals(id).delete();
+    await db.habits.delete(id);
+  });
+}
+
+export class HabitLogError extends Error {}
+
+/** Record a completion. `date` defaults to today; it may be backdated but never be in the future. */
+export async function logHabit(habitId: string, date?: string, db: Db = getDb(), today: string = nzDate()): Promise<HabitLog> {
+  const on = date ?? today;
+  const habit = await db.habits.get(habitId);
+  if (!habit) throw new HabitLogError("That habit no longer exists.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(on)) throw new HabitLogError("Choose a valid date.");
+  if (on > today) throw new HabitLogError("You cannot log a habit for a future date.");
+  if (on < earliestLogDate(habit)) throw new HabitLogError("That is before this habit started. Move its start date earlier first.");
+  const log = habitLogSchema.parse({ id: newId("hl"), habitId, date: on, createdAt: nowIso() });
+  await db.habitLogs.add(log);
+  return log;
+}
+
+export async function removeHabitLog(id: string, db: Db = getDb()): Promise<void> {
+  await db.habitLogs.delete(id);
+}
+
+export async function pauseHabit(id: string, db: Db = getDb(), today: string = nzDate()): Promise<Habit> {
+  const cur = await db.habits.get(id);
+  if (!cur) throw new Error(`Habit ${id} not found`);
+  return updateHabit(id, { pauses: startPause(cur.pauses, today) }, db);
+}
+
+export async function resumeHabit(id: string, db: Db = getDb(), today: string = nzDate()): Promise<Habit> {
+  const cur = await db.habits.get(id);
+  if (!cur) throw new Error(`Habit ${id} not found`);
+  return updateHabit(id, { pauses: endPause(cur.pauses, today) }, db);
 }
 
 /* ---------------------------------- apps ---------------------------------- */

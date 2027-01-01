@@ -1,4 +1,4 @@
-import { AppWindow, CalendarDays, CheckSquare, ClipboardCheck, FolderKanban, GitBranch, House, Link2, Mail, Menu, NotebookText, Settings, Target, type LucideIcon } from "lucide-react";
+import { AppWindow, CalendarDays, CheckSquare, ClipboardCheck, FolderKanban, GitBranch, Flame, House, Link2, Mail, Menu, NotebookText, Settings, Target, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -14,6 +14,7 @@ export const NAV_ALL: NavItem[] = [
   { href: "/plan", label: "Plan", description: "Tasks, priorities and planning", keywords: "tasks todo inbox week month", icon: CheckSquare, group: "core" },
   { href: "/projects", label: "Projects", description: "Project dashboard", keywords: "milestones progress stalled", icon: FolderKanban, group: "core" },
   { href: "/goals", label: "Goals & decisions", description: "Longer-term goals and open decisions", keywords: "goals decisions decisionlab", icon: Target, group: "core" },
+  { href: "/resolutions", label: "Resolutions", description: "Yearly habits, streaks and weeks hit", keywords: "habits streak weekly monthly routine", icon: Flame, group: "core" },
   { href: "/calendar", label: "Calendar", description: "Events, conflicts and free time", keywords: "schedule events google", icon: CalendarDays, group: "core" },
   { href: "/review", label: "Weekly review", description: "Look back and plan ahead", keywords: "review summary briefing", icon: ClipboardCheck, group: "core" },
   { href: "/apps", label: "Apps", description: "Launcher for your applications", keywords: "launcher shortcuts", icon: AppWindow, group: "systems" },

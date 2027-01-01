@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
-import type { AppLink, CachedExternal, Decision, Goal, Project, RepoClassification, Task } from "@/domain/schemas";
+import type { AppLink, CachedExternal, Decision, Goal, Habit, HabitLog, Project, RepoClassification, Task } from "@/domain/schemas";
 
 export interface KvRow {
   key: string;
@@ -13,6 +13,8 @@ export class LifeOsDatabase extends Dexie {
   decisions!: EntityTable<Decision, "id">;
   apps!: EntityTable<AppLink, "id">;
   repoClasses!: EntityTable<RepoClassification, "fullName">;
+  habits!: EntityTable<Habit, "id">;
+  habitLogs!: EntityTable<HabitLog, "id">;
   external!: EntityTable<CachedExternal, "id">;
   kv!: EntityTable<KvRow, "key">;
 
@@ -25,6 +27,7 @@ export class LifeOsDatabase extends Dexie {
      *  v2  + repoClasses, + external cache; tasks gain externalKey index and the
      *      localOverrides / lastSyncedAt / origin fields (backfilled below).
      *  v3  + indexes for lookups used by search and the weekly review.
+     *  v4  + habits and habitLogs (resolutions). New tables only: existing rows need no upgrade.
      * Never edit an existing version; add a new one with an upgrade function.
      */
     this.version(1).stores({
@@ -70,6 +73,19 @@ export class LifeOsDatabase extends Dexie {
       external: "id",
       kv: "key",
     });
+
+    this.version(4).stores({
+      tasks: "id, status, due, scheduled, projectId, goalId, externalKey, updatedAt, completedAt, origin",
+      projects: "id, status, category, updatedAt, origin",
+      goals: "id, status, area, origin",
+      decisions: "id, status, dueBy, origin",
+      apps: "id, category, favourite, lastOpenedAt, origin",
+      repoClasses: "fullName, status",
+      external: "id",
+      kv: "key",
+      habits: "id, status, goalId, origin",
+      habitLogs: "id, habitId, date, origin",
+    });
   }
 }
 
@@ -81,5 +97,5 @@ export function getDb(): LifeOsDatabase {
   return instance;
 }
 
-export const CORE_TABLES = ["tasks", "projects", "goals", "decisions", "apps", "repoClasses"] as const;
+export const CORE_TABLES = ["tasks", "projects", "goals", "decisions", "apps", "repoClasses", "habits", "habitLogs"] as const;
 export type CoreTable = (typeof CORE_TABLES)[number];

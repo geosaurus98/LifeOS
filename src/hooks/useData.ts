@@ -24,6 +24,12 @@ export function useDecisions() {
 export function useApps() {
   return useLiveQuery(async () => (await getDb().apps.toArray()).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)), []) ?? empty;
 }
+export function useHabits() {
+  return useLiveQuery(() => getDb().habits.toArray(), []) ?? empty;
+}
+export function useHabitLogs() {
+  return useLiveQuery(() => getDb().habitLogs.toArray(), []) ?? empty;
+}
 export function useRepoClasses() {
   return useLiveQuery(() => getDb().repoClasses.toArray(), []) ?? empty;
 }
