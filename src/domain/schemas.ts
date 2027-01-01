@@ -149,6 +149,46 @@ export const decisionSchema = z.object({
 });
 export type Decision = z.infer<typeof decisionSchema>;
 
+/* ------------------------------- resolutions ------------------------------ */
+
+export const habitPeriodSchema = z.enum(["week", "month"]);
+export type HabitPeriod = z.infer<typeof habitPeriodSchema>;
+
+/** A stretch of days (inclusive) during which a habit is paused. `to: null` means "until I resume". */
+export const pauseRangeSchema = z
+  .object({ from: dateString, to: dateString.nullable().default(null) })
+  .refine((p) => p.to === null || p.to >= p.from, "A pause cannot end before it starts");
+export type PauseRange = z.infer<typeof pauseRangeSchema>;
+
+export const habitSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(1, "A habit needs a name").max(120),
+  notes: z.string().max(1_000).default(""),
+  /** Weeks start on Monday; months are calendar months. */
+  period: habitPeriodSchema.default("week"),
+  /** Times to log per period. */
+  target: z.number().int().min(1).max(100).default(1),
+  goalId: z.string().nullable().default(null),
+  /** First day the habit counts. Earlier periods are ignored in streaks and yearly totals. */
+  startDate: dateString,
+  pauses: z.array(pauseRangeSchema).default([]),
+  status: z.enum(["active", "archived"]).default("active"),
+  createdAt: instant,
+  updatedAt: instant,
+  origin: originSchema.default("local"),
+});
+export type Habit = z.infer<typeof habitSchema>;
+
+/** One completion. History lives here, so undo is deleting a row and nothing else is rewritten. */
+export const habitLogSchema = z.object({
+  id: z.string().min(1),
+  habitId: z.string().min(1),
+  date: dateString,
+  createdAt: instant,
+  origin: originSchema.default("local"),
+});
+export type HabitLog = z.infer<typeof habitLogSchema>;
+
 export const appLinkSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1, "An app needs a name").max(100),
@@ -189,6 +229,7 @@ export const DASHBOARD_CARD_IDS = [
   "priorities",
   "calendar",
   "deadlines",
+  "resolutions",
   "tasks",
   "projects",
   "attention",
@@ -351,7 +392,12 @@ export type CachedExternal = z.infer<typeof cachedExternalSchema>;
 /* -------------------------------- backup -------------------------------- */
 
 export const BACKUP_FORMAT = "lifeos-backup";
-export const BACKUP_VERSION = 2;
+/**
+ * v1  tasks, projects, goals, decisions, apps, repoClasses, settings, dashboard
+ * v2  same shape, newer task fields
+ * v3  + habits, habitLogs (older files simply have none)
+ */
+export const BACKUP_VERSION = 3;
 
 export const backupSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
@@ -366,6 +412,8 @@ export const backupSchema = z.object({
     decisions: z.array(z.unknown()).default([]),
     apps: z.array(z.unknown()).default([]),
     repoClasses: z.array(z.unknown()).default([]),
+    habits: z.array(z.unknown()).default([]),
+    habitLogs: z.array(z.unknown()).default([]),
     settings: z.unknown().optional(),
     dashboard: z.unknown().optional(),
   }),

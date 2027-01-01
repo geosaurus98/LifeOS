@@ -5,8 +5,8 @@
  * - API routes (/api/*) are never cached here: integration data is cached
  *   on-device in IndexedDB with provenance, not by the service worker.
  */
-const VERSION = "lifeos-v1";
-const SHELL = ["/", "/plan", "/projects", "/apps", "/more", "/manifest.webmanifest", "/icons/icon-192.png"];
+const VERSION = "lifeos-v2";
+const SHELL = ["/", "/plan", "/resolutions", "/projects", "/apps", "/more", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL).catch(() => undefined)).then(() => self.skipWaiting()));

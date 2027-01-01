@@ -4,10 +4,12 @@ Legend: ✅ implemented and tested · 🟡 partial · ⬜ planned
 
 ## Phase 1: core
 - ✅ Responsive shell (sidebar / mobile bottom nav), light/dark, keyboard access
-- ✅ Dashboard: 13 cards, reorder, resize, hide, focus mode
+- ✅ Dashboard: 14 cards, reorder, resize, hide, focus mode
 - ✅ Tasks, inbox, recurrence, dependencies, contexts, estimates, energy, carry-forward
 - ✅ Projects, milestones, progress, inactivity detection, overview
 - ✅ Goals and decisions (DecisionLab links)
+- ✅ Resolutions: yearly habits with weekly/monthly targets, goal link, log/undo/backdate, pause, streak and weeks-hit tallies, backup v3
+- ⬜ Resolutions: per-period target history, calendar heatmap, show linked habits on the Goals page
 - ✅ Launcher (add/edit/favourite/recent/search, grid/list)
 - ✅ Local DB with migrations; JSON export/import (replace/merge); demo workspace
 - ✅ PWA manifest, icons, offline service worker
